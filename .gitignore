@@ -1,0 +1,33 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Schedule data
+backend/data/*
+!backend/data/.gitkeep
+backend/app/integrations/mospoly/sample_data
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+
+# Frontend
+node_modules/
+dist/
+
+# Logs
+*.log
