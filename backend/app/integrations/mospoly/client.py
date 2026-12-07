@@ -1,24 +1,48 @@
 import httpx
-from pathlib import Path
 
 from app.integrations.mospoly.constants import (
-    SEMESTER_URL,
-    TEMP_PATH,
-    DATA_DIR,
+    GROUPS_URL,
+    SCHEDULE_URL,
+    HEADERS,
+    REQUEST_TIMEOUT
 )
 
 
-async def download_semester() -> Path:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+async def fetch_groups(client: httpx.AsyncClient) -> str:
+    response = await client.get(GROUPS_URL)
+    response.raise_for_status()
+    return response.text
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        async with client.stream(
-            "GET", SEMESTER_URL
-        ) as response:
-            response.raise_for_status()
 
-            with TEMP_PATH.open("wb") as file:
-                async for chunk in response.aiter_bytes():
-                    file.write(chunk)
+async def fetch_group_schedule(
+    client: httpx.AsyncClient,
+    group: str,
+    session: int = 0
+) -> dict:
 
-    return TEMP_PATH
+    response = await client.get(
+        SCHEDULE_URL,
+        headers=HEADERS,
+        params={
+            "group": group,
+            "session": session
+        }
+    )
+
+    response.raise_for_status()
+
+    return response.json()
+
+import asyncio
+
+from pprint import pprint
+
+
+async def main():
+    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+        schedule = await fetch_group_schedule(client, "241-512", 1)
+        pprint(schedule)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
