@@ -11,13 +11,22 @@ def parse_groups(html: str) -> dict:
 def get_groups(data: dict) -> list[str]:
     return sorted(data["groups"])
 
-def parse_schedule(
-        group_data: dict,
-        session: bool = False
-) -> list[dict]:
+def parse_schedule(group_data: dict) -> list[dict]:
     result = []
 
     for day, classes in group_data["grid"].items():
+        if day.isdigit():
+            weekday = int(day)
+
+            if not 1 <= weekday <= 7:
+                raise ValueError(f"Некорректный день недели: {day}")
+
+            lesson_date = None
+        else:
+            parsed_date = date.fromisoformat(day)
+            weekday = parsed_date.isoweekday()
+            lesson_date = parsed_date.isoformat()
+
         for lesson_number, lessons in classes.items():
             for lesson in lessons:
                 normalized = {
@@ -34,12 +43,12 @@ def parse_schedule(
                     "location": lesson["location"],
                     "week": lesson.get("week"),
                     "e_link": lesson["e_link"],
-                    "weekday": date.fromisoformat(day).isoweekday() if session else int(day),
-                    "date": day if session else None
+                    "weekday": weekday,
+                    "date": lesson_date
                 }
 
                 result.append(normalized)
-            
+
     return result
 
 # def get_group_schedule(data: dict, group: str) -> dict:

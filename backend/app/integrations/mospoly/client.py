@@ -1,5 +1,5 @@
 import httpx
-
+import json
 from app.integrations.mospoly.constants import (
     GROUPS_URL,
     SCHEDULE_URL,
@@ -40,7 +40,9 @@ from pprint import pprint
 
 async def main():
     async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-        schedule = await fetch_group_schedule(client, "241-512", 1)
+        schedule = await fetch_group_schedule(client, "253-011", 1)
+        with open("253-011_sample.json", "w", encoding="utf-8") as file:
+            json.dump(schedule, file, ensure_ascii=False, indent=2)
         pprint(schedule)
 
 

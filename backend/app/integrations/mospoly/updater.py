@@ -22,7 +22,7 @@ async def update_group_schedule(
     
     old_schedule = load_schedule(group, session)
 
-    normalized_schedule = parse_schedule(new_schedule, session)
+    normalized_schedule = parse_schedule(new_schedule)
     
     if old_schedule is not None:
         new_hash = calculate_hash(normalized_schedule)
@@ -55,10 +55,11 @@ async def update_groups(
 
 async def update_all_schedules(
     client: httpx.AsyncClient,
-    session: bool = False
+    rate_limiter: RateLimiter,
+    session: bool = False,
+    groups: list[str] | None = None,
 ) -> None:
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
-    rate_limiter = RateLimiter(REQUESTS_PER_SECOND)
 
     async def worker(group: str) -> None:
         async with semaphore:
@@ -95,7 +96,8 @@ async def update_all_schedules(
                 else:
                     print(f"{group}: Без изменений")
 
-    groups = load_groups()
+    if groups is None:
+        groups = load_groups()
     if groups is None:
         print("Список групп не найден, обновляю...")
         
@@ -109,14 +111,15 @@ async def update_all_schedules(
     
     tasks = [
         worker(group)
-        for group in groups[:9]
+        for group in groups
     ]
 
     await asyncio.gather(*tasks)
 
 async def main():
     async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-        await update_all_schedules(client)
+        rate_limiter = RateLimiter(REQUESTS_PER_SECOND)
+        await update_all_schedules(client, rate_limiter, session=True)
 
 if __name__ == "__main__":
     asyncio.run(main())

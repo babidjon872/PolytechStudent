@@ -1,48 +1,57 @@
 import asyncio
+import httpx
+import time
 
-from app.integrations.mospoly.client import download_semester
-from app.integrations.mospoly.storage import (
-    load_semester,
-    save_semester,
-    calculate_hash,
-)
+from datetime import datetime, timezone
+
+from app.integrations.mospoly.storage import save_json
+from app.integrations.mospoly.rate_limiter import RateLimiter
+from app.integrations.mospoly.updater import update_groups, update_all_schedules
 from app.integrations.mospoly.constants import (
-    SEMESTER_PATH,
-    TEMP_PATH,
+    REQUESTS_PER_SECOND,
+    REQUEST_TIMEOUT,
+    SYNC_STATE_PATH
 )
 
 
-async def sync_schedule() -> None:
-    try:
-        await download_semester()
+async def sync_schedules() -> None:
+    rate_limiter = RateLimiter(REQUESTS_PER_SECOND)
 
-        new_hash = calculate_hash(TEMP_PATH)
+    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+        await rate_limiter.acquire()
+        start_groups = time.perf_counter()
+        print(f"Начало обновления groups: {start_groups}")
+        await update_groups(client)
+        end_groups = time.perf_counter()
+        print(f"Обновление groups.json завершено: {end_groups}")
+        print(f"Длительность обновления groups.json: {end_groups - start_groups} сек.")
 
-        if SEMESTER_PATH.exists():
-            old_hash = calculate_hash(SEMESTER_PATH)
+        start_regular = time.perf_counter()
+        print(f"Начало обновления расписания всех групп: {datetime.now()}")
+        await update_all_schedules(client, rate_limiter, session=False)
+        end_regular = time.perf_counter()
+        print(f"Обновление regular расписания всех групп завершено в {datetime.now()}")
+        print(f"Длительность обновления session: {end_regular - start_regular} сек.")
 
-            if old_hash == new_hash:
-                print("Расписание не изменилось")
-                return
+        start_session = time.perf_counter()
+        
+        print(f"Начало обновления расписания всех групп: {datetime.now()}")
+        await update_all_schedules(client, rate_limiter, session=True)
+        
+        end_session = time.perf_counter()
 
-        data = load_semester(TEMP_PATH)
+        print(f"Обновление regular расписания всех групп завершено в {datetime.now()}")
+        print(f"Длительность обновления session: {end_session - start_session} сек.")
 
-        if not isinstance(data, dict):
-            raise ValueError("Некорректный формат JSON")
+        print(f"Общее время обновления: {time.perf_counter() - start_groups}")
 
-        if not isinstance(data.get("contents"), dict):
-            raise ValueError("Некорректная структура расписания")
-
-        if not data["contents"]:
-            raise ValueError("Расписание пустое")
-
-        save_semester()
-
-        print("Расписание успешно обновлено")
-
-    finally:
-        TEMP_PATH.unlink(missing_ok=True)
+        save_json(
+            SYNC_STATE_PATH,
+            {
+                "last_completed_at": datetime.now(timezone.utc).isoformat()
+            }
+        )
 
 
 if __name__ == "__main__":
-    asyncio.run(sync_schedule())
+    asyncio.run(sync_schedules())
