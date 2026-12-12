@@ -1,33 +1,32 @@
-# Virtual environment
-.venv/
-
 # Python
 __pycache__/
 *.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Environment variables
 .env
 .env.*
 !.env.example
 
-# Schedule data
-backend/data/*
-!backend/data/.gitkeep
-backend/app/integrations/mospoly/sample_data
+# Backend generated data
+/backend/data/
+/backend/app/integrations/mospoly/sample_data*
 
-# Testing
-.pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+# Frontend
+node_modules/
+/frontend/dist/
+
+# Logs
+*.log
 
 # IDE
 .idea/
 .vscode/
 
-# Frontend
-node_modules/
-dist/
-
-# Logs
-*.log
+# OS
+.DS_Store
+Thumbs.db
